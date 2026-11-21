@@ -8,10 +8,9 @@ oraria, e ti lascia segnare i pagamenti, una sessione alla volta o a blocchi. Il
 resta l'unica cosa da aggiornare: niente più note parallele da tenere allineate a mano.
 
 **In produzione su [duetrack.federicodiluca.com](https://duetrack.federicodiluca.com/)**, installabile
-come app (PWA). Le decisioni di progetto sono in [docs/decisions](docs/decisions/), il lavoro
-ancora aperto in [TODO.md](TODO.md).
+come app (PWA). Le decisioni di progetto sono in [docs/decisions](docs/decisions/).
 
-> L'app OAuth non è verificata da Google (scelta voluta, vedi [TODO.md](TODO.md)): al primo
+> L'app OAuth non è verificata da Google (scelta voluta): al primo
 > accesso compare l'avviso "app non verificata" (Avanzate → Vai a Duetrack) e il limite è di
 > 100 utenti. La procedura di verifica, se servirà, è in [docs/oauth-verification.md](docs/oauth-verification.md).
 

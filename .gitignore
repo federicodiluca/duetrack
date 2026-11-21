@@ -25,3 +25,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# materiale promozionale (post, messaggi, storie): solo in locale
+/social/
+# appunti personali e note di lavoro: solo in locale
+/TODO.md
