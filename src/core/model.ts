@@ -108,6 +108,15 @@ export interface Settings {
   upcomingWeeks: number
   /** Dopo quanti giorni senza sessioni un cliente si considera inattivo; 0 non li segnala. */
   inactiveAfterDays: number
+  /** Cosa scrivere accanto a ogni sessione nel promemoria; assente vale tutto acceso. */
+  reminder?: ReminderOptions
+}
+
+export interface ReminderOptions {
+  /** La durata di ogni sessione. */
+  duration: boolean
+  /** Quanto costa ogni sessione. */
+  amount: boolean
 }
 
 export interface DuetrackData {

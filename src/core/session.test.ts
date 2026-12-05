@@ -44,8 +44,8 @@ describe('groupByTitle', () => {
 describe('formatDuration', () => {
   it('formats hours and minutes compactly', () => {
     expect(formatDuration(60)).toBe('1h')
-    expect(formatDuration(90)).toBe('1h30')
-    expect(formatDuration(125)).toBe('2h05')
+    expect(formatDuration(90)).toBe('1h30m')
+    expect(formatDuration(125)).toBe('2h05m')
     expect(formatDuration(45)).toBe('45min')
   })
 })

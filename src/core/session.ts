@@ -56,10 +56,10 @@ export function groupByTitle<T extends GroupableSession>(sessions: T[]): Session
   return [...groups.values()].sort((a, b) => b.sessions.length - a.sessions.length)
 }
 
-/** 90 → "1h30", 60 → "1h", 45 → "45min". */
+/** 90 → "1h30m", 60 → "1h", 45 → "45min". */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   if (h === 0) return `${m}min`
-  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}m`
 }

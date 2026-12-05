@@ -3,19 +3,20 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Picker } from '@/components/Picker'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog,DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addManualSession, removeRate, setAmount, setRate, setSessionNote } from '@/core/actions'
+import { addManualSession, removeRate, setAmount, setRate, setSessionNote, updateSettings } from '@/core/actions'
 import { Textarea } from '@/components/ui/textarea'
 import type { ClientSummary, LedgerSession } from '@/core/ledger'
-import { type Client, SINCE_ALWAYS, toIsoDate } from '@/core/model'
+import { type Client, type ReminderOptions, SINCE_ALWAYS, toIsoDate } from '@/core/model'
 import { centsToInput, formatMoney, parseMoney } from '@/core/money'
 import { formatDuration } from '@/core/session'
 import { formatDay, formatIsoDate, pluralize } from '@/lib/format'
 import { newId } from '@/lib/id'
 import { useData } from '@/state/data'
-import { reminderText } from './reminder'
+import { DEFAULT_REMINDER, reminderText } from './reminder'
 
 interface DialogProps {
   onOpenChange: (open: boolean) => void
@@ -326,10 +327,21 @@ export function ManualSessionDialog({ client, onOpenChange }: DialogProps & { cl
 /**
  * Il promemoria di pagamento: testo pronto da copiare o condividere (dal telefono apre il
  * menu di condivisione, quindi anche WhatsApp). Si può modificare prima di mandarlo.
+ * Le spunte scelgono cosa scrivere accanto a ogni sessione e restano salvate per la volta dopo.
  */
 export function ReminderDialog({ summary, currency, onOpenChange }: DialogProps & { summary: ClientSummary; currency: string }) {
-  const [text, setText] = useState(() => reminderText(summary, currency))
+  const { data, apply } = useData()
+  const [options, setOptions] = useState<ReminderOptions>(() => data.settings.reminder ?? DEFAULT_REMINDER)
+  const [text, setText] = useState(() => reminderText(summary, currency, options))
   const canShare = typeof navigator.share === 'function'
+
+  // Cambiare una spunta riscrive il testo: le modifiche a mano vanno fatte dopo aver scelto.
+  function toggle(key: keyof ReminderOptions, on: boolean) {
+    const next = { ...options, [key]: on }
+    setOptions(next)
+    setText(reminderText(summary, currency, next))
+    apply((d) => updateSettings(d, { reminder: next }))
+  }
 
   async function copy() {
     try {
@@ -358,6 +370,17 @@ export function ReminderDialog({ summary, currency, onOpenChange }: DialogProps 
           <DialogTitle>Promemoria per {summary.client.name}</DialogTitle>
           <DialogDescription>Il riepilogo delle sessioni da saldare. Modificalo come preferisci prima di mandarlo.</DialogDescription>
         </DialogHeader>
+        <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
+          <legend className="sr-only">Per ogni sessione mostra</legend>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox checked={options.duration} onCheckedChange={(on) => toggle('duration', on === true)} />
+            Durata di ogni sessione
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox checked={options.amount} onCheckedChange={(on) => toggle('amount', on === true)} />
+            Costo di ogni sessione
+          </label>
+        </fieldset>
         <Label htmlFor="reminder-text" className="sr-only">
           Testo del promemoria
         </Label>

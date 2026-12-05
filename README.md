@@ -19,7 +19,7 @@ come app (PWA). Le decisioni di progetto sono in [docs/decisions](docs/decisions
 - **Un calendario dedicato**, con il nome del cliente come titolo dell'evento (`Davide`).
   Parole come "ripetizioni" ed eventuali emoji nel titolo vengono ignorate. La durata
   dell'evento è la durata della sessione.
-- **Importo proporzionale**: 1h30 a 20 €/h fa 30 €. Ogni importo si può correggere a mano.
+- **Importo proporzionale**: 1h30m a 20 €/h fa 30 €. Ogni importo si può correggere a mano.
 - **"Pagare da"**: per chi paga dopo un periodo, imposti una data e vedi ore e totale da lì
   in poi; un tocco segna pagato tutto il blocco, e si può annullare.
 - **Tariffe con storico**: un aumento vale da una data in poi, le sessioni precedenti
