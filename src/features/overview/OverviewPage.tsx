@@ -30,7 +30,7 @@ export function OverviewPage() {
   const [creating, setCreating] = useState(false)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ClientSort>('due-desc')
-  const [filter, setFilter] = useState<ClientFilter>('all')
+  const [filter, setFilter] = useState<ClientFilter>('owing')
   // Recenti: chi ha fatto lezione da questo giorno in poi, di partenza gli ultimi 30 giorni.
   const [recentSince, setRecentSince] = useState(() => toIsoDate(new Date(Date.now() - RECENT_DAYS * 86_400_000)))
 
@@ -99,10 +99,19 @@ export function OverviewPage() {
             : `${pluralize(owing.length, 'cliente', 'clienti')} con sessioni da pagare`}
         </p>
         {doubtful.length > 0 && (
-          <p className="text-sm text-muted-foreground">
+          // Porta alla lista dei difficili: in "Da pagare" non ci sono, perché stanno fuori dal totale.
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setFilter('doubtful')
+            }}
+            className="mt-1 flex w-fit items-center gap-1.5 rounded-md border border-brand/60 bg-brand/10 px-2 py-1 text-left text-sm transition-colors hover:bg-brand/20 pointer-coarse:py-2"
+          >
+            <AlertTriangle className="size-4 shrink-0" />
             In più {formatMoney(doubtfulCents, data.currency)} difficili da incassare (
-            {pluralize(doubtful.length, 'cliente', 'clienti')}).
-          </p>
+            {pluralize(doubtful.length, 'cliente', 'clienti')})
+          </button>
         )}
       </section>
 
@@ -186,10 +195,26 @@ export function OverviewPage() {
           </div>
         )}
 
+        {filter === 'doubtful' && visible.length > 0 && (
+          <p className="flex items-center gap-2 rounded-lg border border-brand/60 bg-brand/10 p-3 text-sm">
+            <AlertTriangle className="size-4 shrink-0" />
+            Difficili da incassare: restano fuori dal totale in alto.
+          </p>
+        )}
+
         {visible.length === 0 ? (
           summaries.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {query ? `Nessun cliente corrisponde a “${query}”.` : 'Nessun cliente in questo gruppo.'}
+              {query ? `Nessun cliente corrisponde a “${query}” in questo gruppo.` : 'Nessun cliente in questo gruppo.'}
+              {/* Chi cerca un nome lo vuole trovare anche se ha già pagato: un tocco e cerca in tutti. */}
+              {query && filter !== 'all' && matching.length > 0 && (
+                <>
+                  {' '}
+                  <button type="button" onClick={() => setFilter('all')} className="underline underline-offset-4 hover:text-foreground">
+                    Cerca in tutti ({matching.length})
+                  </button>
+                </>
+              )}
             </p>
           )
         ) : (
