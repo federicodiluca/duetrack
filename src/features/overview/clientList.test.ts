@@ -35,6 +35,18 @@ describe('clientList', () => {
     expect(filterClients(all, { query: '', filter: 'inactive', inactiveIds: new Set(['luca']) })).toEqual([luca])
   })
 
+  it('keeps the clients seen since a given day, leaving out those never seen', () => {
+    const lastDates = new Map([
+      ['luca', '2026-09-20'],
+      ['marta', '2026-10-01'],
+    ])
+    const recent = (recentSince?: string) =>
+      filterClients(all, { query: '', filter: 'recent', inactiveIds: none, lastDates, recentSince })
+    expect(recent('2026-09-25')).toEqual([marta])
+    expect(recent('2026-09-20')).toEqual([luca, marta])
+    expect(recent()).toEqual([luca, marta])
+  })
+
   it('sorts by amount both ways, by name and by last session', () => {
     const names = (list: ClientSummary[]) => list.map((s) => s.client.name)
     expect(names(sortClients(all, 'due-desc', new Map()))).toEqual(['Giulia', 'Pietro', 'Luca', 'Marta'])

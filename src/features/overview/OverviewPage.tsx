@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronRight } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { ClientDialog } from '@/components/ClientDialog'
 import { FilterChips } from '@/components/FilterChips'
@@ -8,6 +8,8 @@ import { Picker } from '@/components/Picker'
 import { SearchInput } from '@/components/SearchInput'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { type InactiveClient, inactiveClients, lastSessionDates } from '@/core/activity'
 import type { ClientSummary } from '@/core/ledger'
 import { toIsoDate } from '@/core/model'
@@ -16,8 +18,10 @@ import { formatDuration } from '@/core/session'
 import { formatIsoDate, pluralize } from '@/lib/format'
 import { useCalendar } from '@/state/calendar'
 import { useData } from '@/state/data'
-import { CLIENT_SORTS, type ClientFilter, type ClientSort, clientGroup, filterClients, sortClients } from './clientList'
+import { CLIENT_SORTS, type ClientFilter, type ClientSort, filterClients, sortClients } from './clientList'
 import { UpcomingSection } from './UpcomingSection'
+
+const RECENT_DAYS = 30
 
 export function OverviewPage() {
   const { data } = useData()
@@ -27,6 +31,8 @@ export function OverviewPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ClientSort>('due-desc')
   const [filter, setFilter] = useState<ClientFilter>('all')
+  // Recenti: chi ha fatto lezione da questo giorno in poi, di partenza gli ultimi 30 giorni.
+  const [recentSince, setRecentSince] = useState(() => toIsoDate(new Date(Date.now() - RECENT_DAYS * 86_400_000)))
 
   const lastDates = useMemo(() => lastSessionDates(ledger), [ledger])
   const inactiveAfterDays = data.settings.inactiveAfterDays
@@ -36,10 +42,6 @@ export function OverviewPage() {
   )
   const inactiveById = useMemo(() => new Map(inactive.map((i) => [i.client.id, i])), [inactive])
   const inactiveIds = useMemo(() => new Set(inactiveById.keys()), [inactiveById])
-
-  // Gruppi chiusi all'inizio: in vista resta chi deve pagare, il resto a un tocco.
-  const [showSettled, setShowSettled] = useState(false)
-  const [showInactive, setShowInactive] = useState(false)
 
   // I difficili da incassare stanno fuori dal totale: in alto si vede quello che arriverà davvero.
   const owing = summaries.filter((s) => s.due.length > 0 && !s.client.doubtful)
@@ -54,23 +56,30 @@ export function OverviewPage() {
     () => sortClients(filterClients(summaries, { query, filter: 'all', inactiveIds }), sort, lastDates),
     [summaries, query, inactiveIds, sort, lastDates],
   )
-  const only = (group: ClientFilter) => filterClients(matching, { query: '', filter: group, inactiveIds })
+  const only = (group: ClientFilter) => filterClients(matching, { query: '', filter: group, inactiveIds, lastDates, recentSince })
   const visible = only(filter)
 
   const chips = [
     { value: 'all' as const, label: 'Tutti', count: matching.length },
+    { value: 'recent' as const, label: 'Recenti', count: only('recent').length },
     { value: 'owing' as const, label: 'Da pagare', count: only('owing').length },
     doubtful.length > 0 && { value: 'doubtful' as const, label: 'Difficili', count: only('doubtful').length },
     { value: 'settled' as const, label: 'Tutto pagato', count: only('settled').length },
     inactive.length > 0 && { value: 'inactive' as const, label: 'Non li vedi da un po’', count: only('inactive').length },
   ].filter((c) => c !== false)
 
-  const visibleOwing = visible.filter((s) => clientGroup(s) === 'owing')
-  const visibleDoubtful = visible.filter((s) => clientGroup(s) === 'doubtful')
-  const visibleSettled = visible.filter((s) => clientGroup(s) === 'settled')
-  const visibleInactive = inactive.filter((i) => matching.some((s) => s.client.id === i.client.id))
-  // Chi cerca un cliente lo vuole vedere, anche se ha già pagato tutto.
-  const settledOpen = showSettled || query !== ''
+  // Dove conta quando li hai visti l'ultima volta, la riga lo dice al posto delle sessioni da pagare.
+  const describeRow = (s: ClientSummary) => {
+    if (filter === 'inactive') {
+      const away = inactiveById.get(s.client.id)
+      return away && describeInactive(away)
+    }
+    if (filter === 'recent') {
+      const last = lastDates.get(s.client.id)
+      return last && `ultima sessione ${formatIsoDate(last)}`
+    }
+    return undefined
+  }
 
   const describeInactive = (i: InactiveClient) =>
     i.lastSession
@@ -162,91 +171,38 @@ export function OverviewPage() {
           </div>
         )}
 
+        {filter === 'recent' && (
+          <div className="flex items-center gap-2">
+            <Label htmlFor="recent-since" className="shrink-0 font-normal text-muted-foreground">
+              Ultima sessione dal
+            </Label>
+            <Input
+              id="recent-since"
+              type="date"
+              value={recentSince}
+              onChange={(e) => setRecentSince(e.target.value)}
+              className="w-auto"
+            />
+          </div>
+        )}
+
         {visible.length === 0 ? (
           summaries.length > 0 && (
             <p className="text-sm text-muted-foreground">
               {query ? `Nessun cliente corrisponde a “${query}”.` : 'Nessun cliente in questo gruppo.'}
             </p>
           )
-        ) : filter !== 'all' ? (
-          // Un gruppo scelto con i filtri: una lista sola, già aperta.
-          <ul className="divide-y rounded-lg border bg-card">
-            {visible.map((s) => {
-              const away = inactiveById.get(s.client.id)
-              return (
-                <ClientRow
-                  key={s.client.id}
-                  summary={s}
-                  currency={data.currency}
-                  detail={filter === 'inactive' && away ? describeInactive(away) : undefined}
-                />
-              )
-            })}
-          </ul>
         ) : (
-          <div className="grid gap-4">
-            {visibleOwing.length > 0 && (
-              <ul className="divide-y rounded-lg border bg-card">
-                {visibleOwing.map((s) => (
-                  <ClientRow key={s.client.id} summary={s} currency={data.currency} />
-                ))}
-              </ul>
-            )}
-
-            {visibleDoubtful.length > 0 && (
-              <div className="grid gap-2 rounded-lg border border-brand/60 bg-brand/10 p-2">
-                <div className="flex items-center gap-2 px-1 pt-1 text-sm">
-                  <AlertTriangle className="size-4 shrink-0" />
-                  <span className="font-medium">Difficili da incassare</span>
-                  <span className="text-muted-foreground">· fuori dal totale</span>
-                </div>
-                <ul className="divide-y rounded-md border bg-card">
-                  {visibleDoubtful.map((s) => (
-                    <ClientRow key={s.client.id} summary={s} currency={data.currency} />
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {visibleSettled.length > 0 && (
-              <Disclosure
-                label={`Tutto pagato · ${pluralize(visibleSettled.length, 'cliente', 'clienti')}`}
-                open={settledOpen}
-                onToggle={() => setShowSettled((v) => !v)}
-              >
-                <ul className="divide-y rounded-lg border bg-card">
-                  {visibleSettled.map((s) => (
-                    <ClientRow key={s.client.id} summary={s} currency={data.currency} />
-                  ))}
-                </ul>
-              </Disclosure>
-            )}
-          </div>
-        )}
-      </section>
-
-      {filter === 'all' && visibleInactive.length > 0 && (
-        <Disclosure
-          label={`Da un po’ non li vedi · ${pluralize(visibleInactive.length, 'cliente', 'clienti')}`}
-          open={showInactive}
-          onToggle={() => setShowInactive((v) => !v)}
-        >
-          <p className="text-sm text-muted-foreground">Nessuna sessione da almeno {inactiveAfterDays} giorni.</p>
-          <ul className="divide-y rounded-lg border">
-            {visibleInactive.map((i) => (
-              <li key={i.client.id}>
-                <Link
-                  to={`/clienti/${i.client.id}`}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-0.5 p-3 text-sm transition-colors hover:bg-muted/50"
-                >
-                  <span className="flex-1 font-medium">{i.client.name}</span>
-                  <span className="text-muted-foreground">{describeInactive(i)}</span>
-                </Link>
-              </li>
+          <ul className="divide-y rounded-lg border bg-card">
+            {visible.map((s) => (
+              <ClientRow key={s.client.id} summary={s} currency={data.currency} detail={describeRow(s)} />
             ))}
           </ul>
-        </Disclosure>
-      )}
+        )}
+        {filter === 'inactive' && visible.length > 0 && (
+          <p className="text-sm text-muted-foreground">Nessuna sessione da almeno {inactiveAfterDays} giorni.</p>
+        )}
+      </section>
 
       {creating && <ClientDialog open onOpenChange={setCreating} onSaved={(client) => navigate(`/clienti/${client.id}`)} />}
     </div>
@@ -269,29 +225,12 @@ function ClientRow({ summary: s, currency, detail }: { summary: ClientSummary; c
           </span>
         </div>
         {s.missingRate > 0 && <Badge variant="destructive">Tariffa mancante</Badge>}
+        {s.client.doubtful && s.due.length > 0 && <Badge variant="outline">Difficile</Badge>}
         <span className={`font-semibold tabular-nums ${s.netCents === 0 ? 'text-muted-foreground' : ''}`}>
           {formatMoney(s.netCents, currency)}
         </span>
         <ChevronRight className="size-4 text-muted-foreground" />
       </Link>
     </li>
-  )
-}
-
-/** Un gruppo che si apre e chiude con la freccetta. */
-function Disclosure({ label, open, onToggle, children }: { label: string; open: boolean; onToggle: () => void; children: ReactNode }) {
-  return (
-    <div className="grid gap-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-fit items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:py-2"
-      >
-        <ChevronRight className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
-        {label}
-      </button>
-      {open && children}
-    </div>
   )
 }

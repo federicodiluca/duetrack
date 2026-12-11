@@ -5,7 +5,7 @@ import type { IsoDate } from '@/core/model'
 import { titleKey } from '@/core/title'
 
 export type ClientSort = 'due-desc' | 'due-asc' | 'name' | 'recent'
-export type ClientFilter = 'all' | 'owing' | 'doubtful' | 'settled' | 'inactive'
+export type ClientFilter = 'all' | 'recent' | 'owing' | 'doubtful' | 'settled' | 'inactive'
 
 export const CLIENT_SORTS: Record<ClientSort, string> = {
   'due-desc': 'Chi deve di più',
@@ -15,7 +15,7 @@ export const CLIENT_SORTS: Record<ClientSort, string> = {
 }
 
 /** I gruppi della panoramica: chi deve pagare, chi è difficile da incassare, chi è in pari. */
-export function clientGroup(s: ClientSummary): Exclude<ClientFilter, 'all' | 'inactive'> {
+export function clientGroup(s: ClientSummary): Exclude<ClientFilter, 'all' | 'recent' | 'inactive'> {
   if (s.due.length === 0) return 'settled'
   return s.client.doubtful ? 'doubtful' : 'owing'
 }
@@ -42,13 +42,32 @@ export function sortClients(summaries: ClientSummary[], sort: ClientSort, lastDa
   }
 }
 
+export interface ClientListFilter {
+  query: string
+  filter: ClientFilter
+  inactiveIds: Set<string>
+  /** Per 'recent': l'ultima sessione di ogni cliente, e da quale giorno conta come recente. */
+  lastDates?: Map<string, IsoDate>
+  recentSince?: IsoDate
+}
+
 export function filterClients(
   summaries: ClientSummary[],
-  { query, filter, inactiveIds }: { query: string; filter: ClientFilter; inactiveIds: Set<string> },
+  { query, filter, inactiveIds, lastDates, recentSince }: ClientListFilter,
 ): ClientSummary[] {
-  return summaries.filter(
-    (s) =>
-      matchesQuery(s, query) &&
-      (filter === 'all' || (filter === 'inactive' ? inactiveIds.has(s.client.id) : clientGroup(s) === filter)),
-  )
+  const inFilter = (s: ClientSummary): boolean => {
+    switch (filter) {
+      case 'all':
+        return true
+      case 'inactive':
+        return inactiveIds.has(s.client.id)
+      case 'recent': {
+        const last = lastDates?.get(s.client.id)
+        return last !== undefined && (!recentSince || last >= recentSince)
+      }
+      default:
+        return clientGroup(s) === filter
+    }
+  }
+  return summaries.filter((s) => matchesQuery(s, query) && inFilter(s))
 }
